@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>INFERIS v4.0 — Multi-Agent Creative Engine</title>
+<link rel="preconnect" href="https://fonts.cdnfonts.com">
+<style>
+@import url("https://fonts.cdnfonts.com/css/thegoodmonolith");
+
+:root {
+  --bg-color: #0A0A0A;
+  --bg-warm: #12100f;
+  --grid-color: rgba(255, 200, 140, 0.04);
+  --text-primary: #f3ede9;
+  --text-secondary: #b8a89e;
+  --text-highlight: #FF6B00;
+  --accent-primary: #FF6B00;
+  --accent-secondary: #cc5500;
+  --accent-tertiary: #ffb380;
+  --accent-glow: rgba(255, 107, 0, 0.6);
+  --panel-bg: rgba(20, 16, 14, 0.75);
+  --panel-border: rgba(255, 107, 0, 0.25);
+  --panel-highlight: rgba(255, 107, 0, 0.08);
+  --scanner-line: rgba(255, 107, 0, 0.6);
+  /* Glass system from stylest */
+  --glass-bg: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 4px 16px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
+  --glass-shadow-lg: 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+  --blur: 12px;
+  --blur-lg: 20px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  font-family: "TheGoodMonolith", "SF Mono", "Fira Code", monospace;
+  overflow: hidden;
+  height: 100vh;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+}
+
+button, input, select, textarea { font-family: inherit; text-transform: uppercase; }
+
+/* ===== SPACE BACKGROUND ===== */
+.space-background {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: radial-gradient(ellipse at 50% 50%, #1a1008 0%, #0A0A0A 70%);
+  z-index: -1;
+}
+
+/* ===== THREE.JS CONTAINER ===== */
+#three-container {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  z-index: 1; cursor: grab;
+}
+#three-container:active { cursor: grabbing; }
+
+/* ===== GRID OVERLAY ===== */
+.grid-overlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background-image:
+    linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+/* ===== INTERFACE CONTAINER ===== */
+.interface-container {
+  position: relative; width: 100%; height: 100vh; z-index: 2;
+  pointer-events: none; padding: 1.25rem;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+
+/* ===== HEADER ===== */
+.header {
+  display: flex; justify-content: space-between; padding: 0.75rem 1.25rem;
+  align-items: center;
+}
+.header-item { font-size: 0.7rem; color: var(--text-secondary); letter-spacing: 0.1em; }
+.header-logo {
+  font-size: 0.9rem; color: var(--accent-primary);
+  text-shadow: 0 0 20px var(--accent-glow);
+  font-weight: bold; letter-spacing: 0.2em;
+}
+
+/* ===== SCANNER FRAME ===== */
+.scanner-frame {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 420px; height: 420px;
+  border: 1px solid rgba(255, 107, 0, 0.2);
+  display: flex; justify-content: center; align-items: center;
+  pointer-events: none;
+}
+.scanner-frame .corner-tl, .scanner-frame .corner-tr,
+.scanner-frame .corner-bl, .scanner-frame .corner-br {
+  position: absolute; width: 24px; height: 24px;
+}
+.scanner-frame .corner-tl { top: -1px; left: -1px; border-top: 2px solid var(--accent-primary); border-left: 2px solid var(--accent-primary); }
+.scanner-frame .corner-tr { top: -1px; right: -1px; border-top: 2px solid var(--accent-primary); border-right: 2px solid var(--accent-primary); }
+.scanner-frame .corner-bl { bottom: -1px; left: -1px; border-bottom: 2px solid var(--accent-primary); border-left: 2px solid var(--accent-primary); }
+.scanner-frame .corner-br { bottom: -1px; right: -1px; border-bottom: 2px solid var(--accent-primary); border-right: 2px solid var(--accent-primary); }
+
+.scanner-id {
+  position: absolute; bottom: -25px; left: 0;
+  font-size: 0.6rem; color: var(--accent-primary); opacity: 0.7;
+  letter-spacing: 0.15em;
+}
+.scanner-id-right {
+  position: absolute; bottom: -25px; right: 0;
+  font-size: 0.6rem; color: var(--accent-primary); opacity: 0.7;
+}
+.scanner-frame::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0;
+  height: 2px; background: var(--scanner-line);
+  animation: scanline 3s linear infinite; opacity: 0.5;
+}
+@keyframes scanline { 0% { top: 0; } 100% { top: 100%; } }
+
+/* ===== GLASS PANELS ===== */
+.data-panel {
+  width: 280px; background: var(--panel-bg);
+  border: 1px solid var(--panel-border); border-radius: 6px;
+  padding: 1rem; backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  pointer-events: auto; box-shadow: var(--glass-shadow);
+}
+.data-panel-title {
+  font-size: 0.8rem; color: var(--accent-primary);
+  margin-bottom: 0.625rem; display: flex;
+  align-items: center; justify-content: space-between;
+  letter-spacing: 0.12em;
+}
+.data-readouts { margin-top: 0.625rem; }
+.data-row {
+  display: flex; justify-content: space-between;
+  margin-bottom: 0.35rem; font-size: 0.7rem;
+}
+.data-label { color: var(--text-secondary); }
+.data-value { color: var(--text-primary); }
+
+.data-bar {
+  height: 5px; background: rgba(255, 255, 255, 0.08);
+  margin: 0.625rem 0; border-radius: 3px; overflow: hidden;
+}
+.data-bar-fill {
+  height: 100%; background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
+  border-radius: 3px; transition: width 0.5s ease;
+}
+
+/* ===== CONTROL PANEL ===== */
+.control-panel {
+  position: absolute; width: 260px;
+  background: var(--panel-bg); border: 1px solid var(--panel-border);
+  border-radius: 6px; padding: 1rem;
+  backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
+  pointer-events: auto; z-index: 10; box-shadow: var(--glass-shadow);
+}
+.control-group { margin-bottom: 0.875rem; }
+.control-row {
+  display: flex; justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+.control-label { font-size: 0.7rem; color: var(--text-secondary); }
+.control-value { font-size: 0.7rem; color: var(--text-primary); }
+
+.slider {
+  -webkit-appearance: none; width: 100%; height: 5px;
+  background: rgba(255, 255, 255, 0.08); outline: none; border-radius: 3px;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--accent-primary); cursor: pointer;
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.buttons { display: flex; gap: 0.625rem; margin-top: 1rem; }
+.btn {
+  flex: 1; padding: 0.5rem 0; border: 1px solid var(--panel-border);
+  background: var(--panel-highlight); color: var(--accent-primary);
+  cursor: pointer; font-size: 0.7rem; border-radius: 4px;
+  transition: all 0.2s; letter-spacing: 0.08em;
+}
+.btn:hover {
+  background: rgba(255, 107, 0, 0.15); border-color: var(--accent-primary);
+  box-shadow: 0 0 12px rgba(255, 107, 0, 0.2);
+}
+.btn-primary {
+  background: rgba(255, 107, 0, 0.2); border-color: var(--accent-primary);
+}
+
+.panel-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 1rem;
+}
+.drag-handle { cursor: move; color: var(--accent-primary); opacity: 0.6; }
+
+/* ===== TERMINAL ===== */
+.terminal-panel {
+  position: absolute; bottom: 20px; left: 20px; width: 420px;
+  max-height: 200px; background: var(--panel-bg);
+  border: 1px solid var(--panel-border); border-radius: 6px;
+  backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
+  pointer-events: auto; box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+.terminal-header {
+  display: flex; justify-content: space-between; padding: 0.625rem 1rem;
+  font-size: 0.75rem; color: var(--accent-primary);
+  border-bottom: 1px solid rgba(255, 107, 0, 0.15);
+  letter-spacing: 0.12em;
+}
+#terminal-status { color: #00ff88; font-size: 0.65rem; }
+.terminal-content {
+  padding: 0.625rem 1rem; height: calc(100% - 36px);
+  overflow-y: auto; font-size: 0.65rem; color: var(--text-secondary); line-height: 1.5;
+}
+.terminal-content::-webkit-scrollbar { width: 3px; }
+.terminal-content::-webkit-scrollbar-track { background: transparent; }
+.terminal-content::-webkit-scrollbar-thumb { background: var(--accent-secondary); border-radius: 2px; }
+.terminal-line { margin-bottom: 0.25rem; }
+.command-line { color: var(--text-primary); }
+.regular-line { color: var(--accent-primary); }
+.typing::after { content: "█"; animation: blink 0.8s infinite; }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+/* ===== SPECTRUM ANALYZER ===== */
+.spectrum-analyzer {
+  position: absolute; top: 50%; right: 20px; transform: translateY(-20%);
+  width: 300px; background: var(--panel-bg);
+  border: 1px solid var(--panel-border); border-radius: 6px;
+  backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
+  pointer-events: auto; box-shadow: var(--glass-shadow);
+}
+.spectrum-header {
+  display: flex; justify-content: space-between; padding: 0.625rem 1rem;
+  font-size: 0.75rem; color: var(--accent-primary);
+  border-bottom: 1px solid rgba(255, 107, 0, 0.15);
+  letter-spacing: 0.1em; align-items: center;
+}
+.spectrum-content { padding: 0.5rem; }
+.spectrum-canvas { width: 100%; height: 100px; display: block; }
+
+.freq-labels {
+  display: flex; justify-content: space-between;
+  padding: 0 0.5rem; font-size: 0.55rem; color: var(--text-secondary);
+  opacity: 0.6; margin-top: 0.25rem;
+}
+
+/* ===== AUDIO CONTROLS ===== */
+.audio-section { padding: 0.75rem 1rem; }
+.audio-section-title {
+  font-size: 0.65rem; color: var(--text-secondary);
+  margin-bottom: 0.5rem; letter-spacing: 0.1em;
+}
+
+.demo-tracks { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+.demo-btn {
+  padding: 0.35rem 0.75rem; border: 1px solid var(--panel-border);
+  background: var(--panel-highlight); color: var(--accent-tertiary);
+  cursor: pointer; font-size: 0.6rem; border-radius: 3px;
+  transition: all 0.2s; letter-spacing: 0.05em;
+}
+.demo-btn:hover, .demo-btn.active {
+  background: rgba(255, 107, 0, 0.2); border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.upload-btn {
+  width: 100%; padding: 0.5rem; border: 1px dashed var(--panel-border);
+  background: transparent; color: var(--accent-primary);
+  cursor: pointer; font-size: 0.65rem; border-radius: 4px;
+  transition: all 0.2s; letter-spacing: 0.08em;
+}
+.upload-btn:hover { border-color: var(--accent-primary); background: var(--panel-highlight); }
+
+.file-name {
+  font-size: 0.6rem; color: var(--text-secondary);
+  margin-top: 0.4rem; text-align: center;
+}
+
+/* ===== RIGHT METRICS PANEL ===== */
+.metrics-panel-right {
+  position: absolute; top: 20px; right: 20px; width: 280px;
+  background: var(--panel-bg); border: 1px solid var(--panel-border);
+  border-radius: 6px; padding: 1rem;
+  backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
+  pointer-events: auto; box-shadow: var(--glass-shadow);
+}
+
+/* ===== CIRCULAR VISUALIZER ===== */
+.circular-visualizer {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 460px; height: 460px;
+  pointer-events: none; z-index: 5;
+}
+.circular-visualizer canvas { width: 100%; height: 100%; }
+
+.audio-wave {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 500px; height: 500px; border-radius: 50%;
+  border: 1px solid rgba(255, 107, 0, 0.08);
+  pointer-events: none; z-index: 3;
+}
+
+/* ===== NOTIFICATION ===== */
+.notification {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+  padding: 0.6rem 1.5rem; background: rgba(255, 107, 0, 0.15);
+  border: 1px solid var(--accent-primary); border-radius: 4px;
+  color: var(--accent-primary); font-size: 0.7rem;
+  opacity: 0; transition: opacity 0.3s; z-index: 100;
+  backdrop-filter: blur(8px); letter-spacing: 0.1em;
+  box-shadow: 0 0 20px rgba(255, 107, 0, 0.15);
+}
+.notification.show { opacity: 1; }
+
+/* ===== LOADING OVERLAY ===== */
+.loading-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: var(--bg-color); display: flex;
+  justify-content: center; align-items: center; z-index: 1000;
+  transition: opacity 0.8s ease;
+}
+.loading-container {
+  display: flex; flex-direction: column; align-items: center; gap: 2rem;
+}
+.preloader-canvas-container { position: relative; }
+.loading-text {
+  font-size: 0.8rem; color: var(--accent-primary);
+  letter-spacing: 0.3em; opacity: 0.8;
+  animation: loadPulse 2s ease-in-out infinite;
+}
+@keyframes loadPulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+/* ===== SENSITIVITY SLIDER ===== */
+.sensitivity-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0.5rem 1rem; border-top: 1px solid rgba(255, 107, 0, 0.1);
+}
+.sensitivity-row .control-label { font-size: 0.65rem; }
+.sensitivity-row .control-value { font-size: 0.65rem; }
+.sensitivity-row .slider { margin-top: 0.25rem; }
+
+/* ===== FLOATING PARTICLES ===== */
+.floating-particles {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 1;
+}
+.floating-particle {
+  position: absolute; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,107,0,0.6) 0%, rgba(255,107,0,0) 70%);
+  pointer-events: none; will-change: transform;
+}
+.particle-trail {
+  position: absolute; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,107,0,0.15) 0%, transparent 70%);
+  pointer-events: none; filter: blur(2px);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1200px) {
+  .data-panel, .metrics-panel-right { width: 240px; }
+  .control-panel { width: 230px; }
+  .terminal-panel { width: 350px; }
+  .spectrum-analyzer { width: 260px; }
+}
+</style>
+</head>
+<body>
+
+<div class="space-background"></div>
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-container">
+    <div class="preloader-canvas-container">
+      <canvas id="preloader-canvas" class="preloader-canvas" width="180" height="180"></canvas>
+    </div>
+    <div class="loading-text">INITIALIZING INFERIS ENGINE</div>
+  </div>
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notification" id="notification">System Online</div>
+
+<!-- THREE.JS -->
+<div id="three-container"></div>
+<div class="grid-overlay"></div>
+
+<!-- CIRCULAR VISUALIZER -->
+<div class="circular-visualizer">
+  <canvas id="circular-canvas"></canvas>
+</div>
+<div class="audio-wave" id="audio-wave"></div>
+
+<!-- FLOATING PARTICLES -->
+<div class="floating-particles" id="floating-particles"></div>
+
+<!-- INTERFACE -->
+<div class="interface-container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-item">SECRET MENU LLC</div>
+    <div class="header-logo">◉ INFERIS v4.0</div>
+    <div class="header-item" id="timestamp">TIME: 00:00:00</div>
+  </div>
+
+  <!-- SCANNER FRAME -->
+  <div class="scanner-frame">
+    <div class="corner-tl"></div>
+    <div class="corner-tr"></div>
+    <div class="corner-bl"></div>
+    <div class="corner-br"></div>
+    <div class="scanner-id">INFERIS.CORE.ENGINE({STATUS: ACTIVE})</div>
+    <div class="scanner-id-right">MULTI-AGENT.SEQUENCE(0x4F2E)</div>
+  </div>
+</div>
+
+<!-- LEFT: METRICS PANEL -->
+<div class="data-panel" style="position: absolute; top: 20px; left: 20px;">
+  <div class="data-panel-title">
+    <span>ENGINE METRICS</span>
+    <span id="status-indicator" style="color: var(--accent-primary);">●</span>
+  </div>
+  <div class="data-bar">
+    <div class="data-bar-fill" id="stability-bar" style="width: 75%;"></div>
+  </div>
+  <div class="data-readouts">
+    <div class="data-row">
+      <span class="data-label">RENDER CAPACITY:</span>
+      <span class="data-value" id="stability-value">75%</span>
+    </div>
+    <div class="data-row">
+      <span class="data-label">AGENT THROUGHPUT:</span>
+      <span class="data-value" id="mass-value">1.728</span>
+    </div>
+    <div class="data-row">
+      <span class="data-label">PIPELINE ENERGY:</span>
+      <span class="data-value" id="energy-value">3.2e8 J</span>
+    </div>
+    <div class="data-row">
+      <span class="data-label">QUANTUM VARIANCE:</span>
+      <span class="data-value" id="variance-value">0.0042</span>
+    </div>
+  </div>
+</div>
+
+<!-- LEFT: CONTROL PANEL -->
+<div class="control-panel" style="top: 50%; left: 20px; transform: translateY(-50%);">
+  <div class="panel-header">
+    <span class="data-panel-title">ENGINE CONTROLS</span>
+    <span class="drag-handle" id="control-panel-handle">⋮⋮</span>
+  </div>
+  <div class="control-group">
+    <div class="control-row">
+      <span class="control-label">ROTATION SPEED</span>
+      <span class="control-value" id="rotation-value">1.0</span>
+    </div>
+    <div class="slider-container">
+      <input type="range" min="0" max="5" value="1" step="0.1" class="slider" id="rotation-slider">
+    </div>
+  </div>
+  <div class="control-group">
+    <div class="control-row">
+      <span class="control-label">RESOLUTION</span>
+      <span class="control-value" id="resolution-value">32</span>
+    </div>
+    <div class="slider-container">
+      <input type="range" min="4" max="64" value="32" step="4" class="slider" id="resolution-slider">
+    </div>
+  </div>
+  <div class="control-group">
+    <div class="control-row">
+      <span class="control-label">DISTORTION</span>
+      <span class="control-value" id="distortion-value">1.0</span>
+    </div>
+    <div class="slider-container">
+      <input type="range" min="0" max="5" value="1" step="0.1" class="slider" id="distortion-slider">
+    </div>
+  </div>
+  <div class="control-group">
+    <div class="control-row">
+      <span class="control-label">AUDIO REACTIVITY</span>
+      <span class="control-value" id="reactivity-value">1.0</span>
+    </div>
+    <div class="slider-container">
+      <input type="range" min="0" max="3" value="1" step="0.1" class="slider" id="reactivity-slider">
+    </div>
+  </div>
+  <div class="buttons">
+    <button class="btn" id="reset-btn">RESET</button>
+    <button class="btn btn-primary" id="analyze-btn">ANALYZE</button>
+  </div>
+</div>
+
+<!-- RIGHT: AUDIO METRICS -->
+<div class="metrics-panel-right">
+  <div class="data-panel-title">
+    <span>AUDIO METRICS</span>
+    <span id="timestamp-right" style="font-size: 0.6rem; color: var(--text-secondary);"></span>
+  </div>
+  <div class="data-readouts">
+    <div class="data-row">
+      <span class="data-label">PEAK FREQUENCY:</span>
+      <span class="data-value" id="peak-value">0 HZ</span>
+    </div>
+    <div class="data-row">
+      <span class="data-label">AMPLITUDE:</span>
+      <span class="data-value" id="amplitude-value">0.00</span>
+    </div>
+    <div class="data-row">
+      <span class="data-label">PHASE SHIFT:</span>
+      <span class="data-value" id="phase-value">0</span>
+    </div>
+  </div>
+  <div style="margin-top: 0.75rem; border-top: 1px solid rgba(255,107,0,0.1); padding-top: 0.5rem;">
+    <div style="font-size: 0.65rem; color: var(--text-secondary); margin-bottom: 0.4rem; letter-spacing: 0.1em;">WAVEFORM:</div>
+    <canvas id="waveform-canvas" style="width: 100%; height: 60px; display: block; border-radius: 3px;"></canvas>
+  </div>
+</div>
+
+<!-- RIGHT: SPECTRUM ANALYZER -->
+<div class="spectrum-analyzer">
+  <div class="spectrum-header">
+    <span>AUDIO SPECTRUM ANALYZER</span>
+    <span class="drag-handle" id="spectrum-handle">⋮⋮</span>
+  </div>
+  <div class="spectrum-content">
+    <canvas id="spectrum-canvas" class="spectrum-canvas"></canvas>
+  </div>
+  <div class="freq-labels">
+    <span>0</span><span>1K</span><span>2K</span><span>4K</span><span>8K</span><span>16K</span>
+  </div>
+  <div class="audio-section">
+    <div class="audio-section-title">DEMO TRACKS:</div>
+    <div class="demo-tracks">
+      <button class="demo-btn" data-track="merkaba">MERKABA</button>
+      <button class="demo-btn" data-track="dhantika">DHANTIKA</button>
+      <button class="demo-btn" data-track="vacant">VACANT</button>
+      <button class="demo-btn" data-track="lxstnight">LXSTNIGHT</button>
+    </div>
+    <button class="upload-btn" id="upload-btn">UPLOAD AUDIO FILE</button>
+    <input type="file" id="audio-file-input" accept="audio/*" style="display:none;">
+    <audio id="audio-player" style="display:none;"></audio>
+    <div class="file-name" id="file-name">NO FILE SELECTED</div>
+  </div>
+  <div class="sensitivity-row">
+    <span class="control-label">SENSITIVITY</span>
+    <span class="control-value" id="sensitivity-value">5.0</span>
+  </div>
+  <div style="padding: 0 1rem 0.75rem;">
+    <input type="range" min="1" max="10" value="5" step="0.5" class="slider" id="sensitivity-slider">
+  </div>
+</div>
+
+<!-- TERMINAL -->
+<div class="terminal-panel">
+  <div class="terminal-header">
+    <span>SYSTEM TERMINAL</span>
+    <span id="terminal-status">ONLINE</span>
+  </div>
+  <div class="terminal-content" id="terminal-content">
+    <div class="terminal-line">INFERIS v4.0 INITIALIZED. MULTI-AGENT ENGINE ACTIVE.</div>
+    <div class="terminal-line command-line">forge.orchestrator.init({agents: 5, mode: 'autonomous'});</div>
+    <div class="terminal-line regular-line">pipeline.connect({services: ['stability','runway','luma','elevenlabs']});</div>
+    <div class="terminal-line command-line">inferis.core.activate('creative-engine', {tier: 'production'});</div>
+    <div class="terminal-line typing"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "https://esm.sh/three@0.175.0";
+import { OrbitControls } from "https://esm.sh/three@0.175.0/examples/jsm/controls/OrbitControls.js";
+
+document.addEventListener("DOMContentLoaded", function () {
+  setupExpandingCirclesPreloader();
+
+  let audioContext = null;
+  let audioAnalyser = null;
+  let audioSource = null;
+  let audioData;
+  let frequencyData;
+  let audioReactivity = 1.0;
+  let audioSensitivity = 5.0;
+  let isAudioInitialized = false;
+  let isAudioPlaying = false;
+  let updateGlow;
+  let crypticMessageTimeout;
+  let audioContextStarted = false;
+  let audioSourceConnected = false;
+  let currentAudioElement = null;
+  let floatingParticles = [];
+  let currentAudioSrc = null;
+  let currentMessageIndex = 0;
+  let updateParticles;
+
+  // Three.js globals
+  let scene, camera, renderer, controls;
+  let anomalyObject;
+  const clock = new THREE.Clock();
+  let isDragging = false;
+  let isDraggingAnomaly = false;
+  const mouse = new THREE.Vector2();
+  const raycaster = new THREE.Raycaster();
+  const dragStartPosition = new THREE.Vector2();
+  const anomalyTargetPosition = new THREE.Vector3();
+  const anomalyVelocity = new THREE.Vector3();
+  const maxDragDistance = 5;
+  let rotationSpeed = 1;
+  let resolution = 32;
+  let distortionAmount = 1;
+  const defaultCameraPosition = new THREE.Vector3(0, 0, 10);
+  let lastUserActionTime = Date.now();
+
+  // Demo track URLs (ambient/electronic)
+  const demoTracks = {
+    merkaba: "https://assets.codepen.io/7558/merkaba.mp3",
+    dhantika: "https://assets.codepen.io/7558/dhantika.mp3",
+    vacant: "https://assets.codepen.io/7558/vacant.mp3",
+    lxstnight: "https://assets.codepen.io/7558/lxstnight.mp3"
+  };
+
+  // ===== PRELOADER =====
+  function setupExpandingCirclesPreloader() {
+    const canvas = document.getElementById("preloader-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    let lastTime = 0;
+    const maxRadius = 80;
+    const circleCount = 5;
+    const dotCount = 24;
+
+    function animatePreloader(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const deltaTime = timestamp - lastTime;
+      const time = timestamp / 1000;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let c = 0; c < circleCount; c++) {
+        const circlePhase = (time * 0.3 + c / circleCount) % 1;
+        const radius = circlePhase * maxRadius;
+        const alpha = 1 - circlePhase;
+
+        for (let d = 0; d < dotCount; d++) {
+          const angle = (d / dotCount) * Math.PI * 2 + time * (0.5 + c * 0.1);
+          const x = centerX + Math.cos(angle) * radius;
+          const y = centerY + Math.sin(angle) * radius;
+          const dotSize = (1 - circlePhase) * 2.5 + 0.5;
+
+          ctx.beginPath();
+          ctx.arc(x, y, dotSize, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 107, 0, ${alpha * 0.8})`;
+          ctx.fill();
+        }
+      }
+
+      // Center glow
+      const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 15);
+      gradient.addColorStop(0, "rgba(255, 107, 0, 0.4)");
+      gradient.addColorStop(1, "rgba(255, 107, 0, 0)");
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 15, 0, Math.PI * 2);
+      ctx.fillStyle = gradient;
+      ctx.fill();
+
+      requestAnimationFrame(animatePreloader);
+    }
+    requestAnimationFrame(animatePreloader);
+
+    // Auto-dismiss loading after init
+    setTimeout(() => {
+      const overlay = document.getElementById("loading-overlay");
+      if (overlay) {
+        overlay.style.opacity = "0";
+        setTimeout(() => {
+          overlay.style.display = "none";
+          initFloatingParticles();
+        }, 800);
+      }
+      showNotification("INFERIS ENGINE ONLINE");
+    }, 3000);
+  }
+
+  // ===== AUDIO SYSTEM =====
+  function initAudio() {
+    if (!audioContext) {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      audioAnalyser = audioContext.createAnalyser();
+      audioAnalyser.fftSize = 2048;
+      audioAnalyser.smoothingTimeConstant = 0.8;
+      audioData = new Uint8Array(audioAnalyser.frequencyBinCount);
+      frequencyData = new Uint8Array(audioAnalyser.frequencyBinCount);
+      isAudioInitialized = true;
+    }
+  }
+
+  function ensureAudioContextStarted() {
+    if (audioContext && audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+    audioContextStarted = true;
+  }
+
+  function cleanupAudioSource() {
+    if (audioSource) {
+      try { audioSource.disconnect(); } catch(e) {}
+      audioSource = null;
+    }
+    if (currentAudioElement) {
+      currentAudioElement.pause();
+      currentAudioElement.src = "";
+      currentAudioElement = null;
+    }
+    audioSourceConnected = false;
+    isAudioPlaying = false;
+  }
+
+  function setupAudioSource(audioElement) {
+    cleanupAudioSource();
+    currentAudioElement = audioElement;
+    try {
+      audioSource = audioContext.createMediaElementSource(audioElement);
+      audioSource.connect(audioAnalyser);
+      audioAnalyser.connect(audioContext.destination);
+      audioSourceConnected = true;
+    } catch(e) {
+      console.warn("Audio source setup error:", e);
+    }
+  }
+
+  function initAudioFile(file) {
+    initAudio();
+    ensureAudioContextStarted();
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    audio.crossOrigin = "anonymous";
+    audio.src = url;
+    setupAudioSource(audio);
+    audio.play().then(() => {
+      isAudioPlaying = true;
+      addTerminalMessage("AUDIO FILE LOADED: " + file.name.toUpperCase(), true);
+      showNotification("AUDIO STREAM ACTIVE");
+      zoomCameraForAudio(true);
+    }).catch(e => {
+      addTerminalMessage("AUDIO ERROR: " + e.message, false);
+    });
+  }
+
+  function loadAudioFromURL(url, trackName) {
+    initAudio();
+    ensureAudioContextStarted();
+    cleanupAudioSource();
+    currentAudioSrc = url;
+    const audio = new Audio();
+    audio.crossOrigin = "anonymous";
+    audio.src = url;
+    audio.loop = true;
+    setupAudioSource(audio);
+    audio.play().then(() => {
+      isAudioPlaying = true;
+      addTerminalMessage("STREAMING: " + trackName.toUpperCase(), true);
+      showNotification("TRACK: " + trackName.toUpperCase());
+      zoomCameraForAudio(true);
+    }).catch(e => {
+      addTerminalMessage("STREAM ERROR: CLICK TO ACTIVATE AUDIO CONTEXT", false);
+      document.addEventListener("click", function resumeHandler() {
+        ensureAudioContextStarted();
+        audio.play().then(() => {
+          isAudioPlaying = true;
+          addTerminalMessage("AUDIO CONTEXT RESUMED. STREAMING: " + trackName.toUpperCase(), true);
+          zoomCameraForAudio(true);
+        });
+        document.removeEventListener("click", resumeHandler);
+      }, { once: true });
+    });
+  }
+
+  // ===== VISUALIZERS =====
+  function resizeCircularCanvas() {
+    const canvas = document.getElementById("circular-canvas");
+    const container = canvas.parentElement;
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+  }
+
+  function drawCircularVisualizer() {
+    const canvas = document.getElementById("circular-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const baseRadius = Math.min(centerX, centerY) * 0.55;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!frequencyData) return;
+
+    // 3 rings like original
+    const rings = [
+      { radius: baseRadius, barCount: 64, maxLen: 50, width: 2.5, opacity: 0.9 },
+      { radius: baseRadius + 15, barCount: 48, maxLen: 35, width: 2, opacity: 0.6 },
+      { radius: baseRadius + 30, barCount: 32, maxLen: 25, width: 1.5, opacity: 0.35 }
+    ];
+
+    rings.forEach((ring, ri) => {
+      const step = Math.floor(frequencyData.length / ring.barCount);
+      for (let i = 0; i < ring.barCount; i++) {
+        const angle = (i / ring.barCount) * Math.PI * 2 - Math.PI / 2;
+        const value = frequencyData[i * step] / 255;
+        const barLength = value * ring.maxLen * audioReactivity;
+        if (barLength < 1) continue;
+
+        const x1 = centerX + Math.cos(angle) * ring.radius;
+        const y1 = centerY + Math.sin(angle) * ring.radius;
+        const x2 = centerX + Math.cos(angle) * (ring.radius + barLength);
+        const y2 = centerY + Math.sin(angle) * (ring.radius + barLength);
+
+        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+        grad.addColorStop(0, `rgba(255, 107, 0, ${ring.opacity * 0.3})`);
+        grad.addColorStop(1, `rgba(255, 107, 0, ${ring.opacity * (0.4 + value * 0.6)})`);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(255, 107, 0, 0.4)';
+        ctx.shadowBlur = value * 8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = ring.width;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Ring outline
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, ring.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 107, 0, ${0.08 + ri * 0.03})`;
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+    });
+
+    // Center glow
+    const glow = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, baseRadius * 0.4);
+    glow.addColorStop(0, "rgba(255, 107, 0, 0.06)");
+    glow.addColorStop(1, "rgba(255, 107, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function resizeSpectrumCanvas() {
+    const canvas = document.getElementById("spectrum-canvas");
+    if (!canvas) return;
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = 100;
+  }
+
+  function drawSpectrumAnalyzer() {
+    const canvas = document.getElementById("spectrum-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Grid lines (from original)
+    ctx.strokeStyle = "rgba(255, 107, 0, 0.06)";
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i < 5; i++) {
+      const y = (canvas.height / 5) * i;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = (canvas.width / 8) * i;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+
+    if (!frequencyData) return;
+    const barCount = 48;
+    const step = Math.floor(frequencyData.length / barCount);
+    const barWidth = canvas.width / barCount - 1;
+
+    for (let i = 0; i < barCount; i++) {
+      const value = frequencyData[i * step] / 255;
+      const barHeight = value * canvas.height * 0.9;
+
+      const gradient = ctx.createLinearGradient(0, canvas.height, 0, canvas.height - barHeight);
+      gradient.addColorStop(0, "rgba(255, 107, 0, 0.2)");
+      gradient.addColorStop(0.5, "rgba(255, 107, 0, 0.6)");
+      gradient.addColorStop(1, "rgba(255, 107, 0, 0.95)");
+
+      ctx.fillStyle = gradient;
+      ctx.fillRect(i * (barWidth + 1), canvas.height - barHeight, barWidth, barHeight);
+
+      // Glow cap
+      if (value > 0.1) {
+        ctx.fillStyle = `rgba(255, 107, 0, ${value * 0.4})`;
+        ctx.fillRect(i * (barWidth + 1), canvas.height - barHeight - 2, barWidth, 2);
+      }
+    }
+  }
+
+  function updateAudioWave() {
+    const wave = document.getElementById("audio-wave");
+    if (!wave || !frequencyData) return;
+    let sum = 0;
+    for (let i = 0; i < frequencyData.length; i++) sum += frequencyData[i];
+    const avg = sum / frequencyData.length / 255;
+    const scale = 1 + avg * 0.15 * audioReactivity;
+    wave.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    wave.style.borderColor = `rgba(255, 107, 0, ${0.05 + avg * 0.15})`;
+  }
+
+  function calculateAudioMetrics() {
+    if (!frequencyData) return;
+    let maxVal = 0, maxIdx = 0, sum = 0;
+    for (let i = 0; i < frequencyData.length; i++) {
+      sum += frequencyData[i];
+      if (frequencyData[i] > maxVal) { maxVal = frequencyData[i]; maxIdx = i; }
+    }
+    const sampleRate = audioContext ? audioContext.sampleRate : 44100;
+    const peakFreq = (maxIdx * sampleRate) / (frequencyData.length * 2);
+    const amplitude = sum / frequencyData.length / 255;
+
+    document.getElementById("peak-value").textContent = peakFreq.toFixed(1) + " HZ";
+    document.getElementById("amplitude-value").textContent = amplitude.toFixed(2);
+    document.getElementById("phase-value").textContent = (Math.atan2(
+      frequencyData[maxIdx + 1] || 0, frequencyData[maxIdx]
+    )).toFixed(2);
+  }
+
+  // ===== TERMINAL MESSAGES =====
+  const crypticMessages = [
+    "forge.orchestrator.scan({depth: 'quantum', mode: 'creative'});",
+    "inferis.agent('forge-chief').status: ACTIVE — monitoring pipeline...",
+    "stability.api.generate({model: 'sd3.5-large', steps: 50});",
+    "runway.gen3.turbo({resolution: '4k', duration: 10});",
+    "luma.dreamMachine.render({style: 'cinematic', fps: 24});",
+    "elevenlabs.voice.clone({model: 'v2', quality: 'studio'});",
+    "WARNING: Creative variance exceeding threshold at node 0x7F...",
+    "pipeline.throughput: 847 ops/sec — nominal performance",
+    "agent.forge-reviewer.audit({quality: 0.94, pass: true});",
+    "inferis.memory.sync({source: 'notebooklm', contexts: 12});",
+    "krea.enhance({upscale: 4, detail: 'maximum'});",
+    "heygen.avatar.generate({persona: 'brand-ambassador'});",
+    "suno.compose({genre: 'cinematic', bpm: 90, key: 'Dm'});",
+    "forge.planner.schedule({jobs: 23, eta: '12 min'});",
+    "ALERT: New client request queued — priority: HIGH",
+    "inferis.node.heartbeat({latency: '4ms', status: 'green'});",
+  ];
+
+  function updateTimestamp() {
+    const now = new Date();
+    const time = now.toTimeString().split(" ")[0];
+    const el = document.getElementById("timestamp");
+    if (el) el.textContent = "TIME: " + time;
+    const elR = document.getElementById("timestamp-right");
+    if (elR) elR.textContent = time;
+  }
+  setInterval(updateTimestamp, 1000);
+  updateTimestamp();
+
+  function typeNextMessage() {
+    const msg = crypticMessages[currentMessageIndex % crypticMessages.length];
+    currentMessageIndex++;
+    const isCommand = msg.includes("(") || msg.includes(".");
+    addTerminalMessage(msg, isCommand);
+  }
+
+  function addTerminalMessage(message, isCommand = false) {
+    const terminal = document.getElementById("terminal-content");
+    if (!terminal) return;
+    const line = document.createElement("div");
+    line.className = "terminal-line " + (isCommand ? "command-line" : "regular-line");
+    line.textContent = message;
+    const typingLine = terminal.querySelector(".typing");
+    if (typingLine) terminal.insertBefore(line, typingLine);
+    else terminal.appendChild(line);
+    terminal.scrollTop = terminal.scrollHeight;
+
+    // Limit terminal lines
+    const lines = terminal.querySelectorAll(".terminal-line:not(.typing)");
+    if (lines.length > 30) lines[0].remove();
+  }
+
+  function showNotification(text) {
+    const el = document.getElementById("notification");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add("show");
+    setTimeout(() => el.classList.remove("show"), 2500);
+  }
+
+  // ===== THREE.JS =====
+  function initThreeJS() {
+    scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x0a0e17, 0.04);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.copy(defaultCameraPosition);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.getElementById("three-container").appendChild(renderer.domElement);
+
+    // Scene lighting (from original)
+    const ambientLight = new THREE.AmbientLight(0x404040, 1.5);
+    scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.3);
+    directionalLight.position.set(1, 1, 1);
+    scene.add(directionalLight);
+    const pointLight1 = new THREE.PointLight(0xFF6B00, 0.5, 20);
+    pointLight1.position.set(5, 5, 5);
+    scene.add(pointLight1);
+    const pointLight2 = new THREE.PointLight(0xff4400, 0.3, 20);
+    pointLight2.position.set(-5, -5, 5);
+    scene.add(pointLight2);
+
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.1;
+    controls.rotateSpeed = 0.5;
+    controls.zoomSpeed = 0.7;
+    controls.enableZoom = false;
+    controls.minDistance = 3;
+    controls.maxDistance = 30;
+    controls.enablePan = false;
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeCircularCanvas();
+      resizeSpectrumCanvas();
+    });
+  }
+
+  function zoomCameraForAudio(zoomIn) {
+    const target = zoomIn ? new THREE.Vector3(0, 0, 6) : defaultCameraPosition;
+    const start = camera.position.clone();
+    let t = 0;
+    function animateZoom() {
+      t += 0.02;
+      if (t > 1) t = 1;
+      const ease = t * t * (3 - 2 * t);
+      camera.position.lerpVectors(start, target, ease);
+      if (t < 1) requestAnimationFrame(animateZoom);
+    }
+    animateZoom();
+  }
+
+  function createBackgroundParticles() {
+    const count = 3000;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const color = new THREE.Color();
+    const colorChoices = [0xFF6B00, 0xff8833, 0xcc5500];
+
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 50;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 50;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 50;
+
+      color.set(colorChoices[Math.floor(Math.random() * colorChoices.length)]);
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+      sizes[i] = Math.random() * 2 + 0.5;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+
+    const material = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 } },
+      vertexShader: `
+        attribute float size;
+        varying vec3 vColor;
+        uniform float time;
+        void main() {
+          vColor = color;
+          vec3 pos = position;
+          pos.x += sin(time * 0.1 + position.z * 0.2) * 0.05;
+          pos.y += cos(time * 0.1 + position.x * 0.2) * 0.05;
+          pos.z += sin(time * 0.1 + position.y * 0.2) * 0.05;
+          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+          gl_PointSize = size * (300.0 / -mvPosition.z);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        void main() {
+          float r = distance(gl_PointCoord, vec2(0.5, 0.5));
+          if (r > 0.5) discard;
+          float glow = 1.0 - (r * 2.0);
+          glow = pow(glow, 2.0);
+          gl_FragColor = vec4(vColor, glow);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexColors: true
+    });
+
+    const particles = new THREE.Points(geometry, material);
+    scene.add(particles);
+
+    return function updateParticlesFrame(time) {
+      material.uniforms.time.value = time;
+      particles.rotation.y = time * 0.01;
+    };
+  }
+
+  function createAnomalyObject() {
+    if (anomalyObject) scene.remove(anomalyObject);
+    anomalyObject = new THREE.Group();
+    const radius = 2;
+
+    // Wireframe sphere with noise distortion shader
+    const outerGeometry = new THREE.IcosahedronGeometry(radius, Math.max(1, Math.floor(resolution / 8)));
+    const outerMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        time: { value: 0 },
+        color: { value: new THREE.Color(0xFF6B00) },
+        audioLevel: { value: 0 },
+        distortion: { value: distortionAmount }
+      },
+      vertexShader: `
+        uniform float time;
+        uniform float audioLevel;
+        uniform float distortion;
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+
+        // Simplex noise functions
+        vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+        vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+        float snoise(vec3 v) {
+          const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+          const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+          vec3 i = floor(v + dot(v, C.yyy));
+          vec3 x0 = v - i + dot(i, C.xxx);
+          vec3 g = step(x0.yzx, x0.xyz);
+          vec3 l = 1.0 - g;
+          vec3 i1 = min(g.xyz, l.zxy);
+          vec3 i2 = max(g.xyz, l.zxy);
+          vec3 x1 = x0 - i1 + C.xxx;
+          vec3 x2 = x0 - i2 + C.yyy;
+          vec3 x3 = x0 - D.yyy;
+          i = mod289(i);
+          vec4 p = permute(permute(permute(
+            i.z + vec4(0.0, i1.z, i2.z, 1.0))
+            + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+            + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+          float n_ = 0.142857142857;
+          vec3 ns = n_ * D.wyz - D.xzx;
+          vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+          vec4 x_ = floor(j * ns.z);
+          vec4 y_ = floor(j - 7.0 * x_);
+          vec4 x2b = x_ * ns.x + ns.yyyy;
+          vec4 y2b = y_ * ns.x + ns.yyyy;
+          vec4 h = 1.0 - abs(x2b) - abs(y2b);
+          vec4 b0 = vec4(x2b.xy, y2b.xy);
+          vec4 b1 = vec4(x2b.zw, y2b.zw);
+          vec4 s0 = floor(b0)*2.0 + 1.0;
+          vec4 s1 = floor(b1)*2.0 + 1.0;
+          vec4 sh = -step(h, vec4(0.0));
+          vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+          vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+          vec3 p0 = vec3(a0.xy, h.x);
+          vec3 p1 = vec3(a0.zw, h.y);
+          vec3 p2 = vec3(a1.xy, h.z);
+          vec3 p3 = vec3(a1.zw, h.w);
+          vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+          p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+          vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+          m = m * m;
+          return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+        }
+
+        void main() {
+          vNormal = normalize(normalMatrix * normal);
+          vec3 pos = position;
+          float noise = snoise(pos * 0.5 + time * 0.2) * distortion * (1.0 + audioLevel * 3.0);
+          pos += normal * noise * 0.3;
+          vPosition = (modelMatrix * vec4(pos, 1.0)).xyz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+        uniform vec3 color;
+        uniform float time;
+        uniform float audioLevel;
+
+        void main() {
+          vec3 viewDirection = normalize(cameraPosition - vPosition);
+          float fresnel = 1.0 - max(0.0, dot(viewDirection, vNormal));
+          fresnel = pow(fresnel, 2.0);
+          float pulse = 0.5 + 0.5 * sin(time * 2.0);
+          float audioFactor = 1.0 + audioLevel * 2.0;
+          vec3 finalColor = color * (0.4 + fresnel * 0.6) * audioFactor;
+          float alpha = 0.6 + fresnel * 0.4;
+          gl_FragColor = vec4(finalColor, alpha);
+        }
+      `,
+      wireframe: true,
+      transparent: true,
+      side: THREE.DoubleSide
+    });
+
+    const outerMesh = new THREE.Mesh(outerGeometry, outerMaterial);
+    anomalyObject.add(outerMesh);
+
+    // Glow sphere
+    const glowGeometry = new THREE.IcosahedronGeometry(radius * 1.15, 3);
+    const glowMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        time: { value: 0 },
+        color: { value: new THREE.Color(0xFF6B00) },
+        audioLevel: { value: 0 }
+      },
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+        void main() {
+          vNormal = normalize(normalMatrix * normal);
+          vPosition = (modelMatrix * vec4(position, 1.0)).xyz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormal;
+        varying vec3 vPosition;
+        uniform vec3 color;
+        uniform float time;
+        uniform float audioLevel;
+        void main() {
+          vec3 viewDirection = normalize(cameraPosition - vPosition);
+          float fresnel = 1.0 - max(0.0, dot(viewDirection, vNormal));
+          fresnel = pow(fresnel, 3.0 + audioLevel * 3.0);
+          float pulse = 0.5 + 0.5 * sin(time * 2.0);
+          float audioFactor = 1.0 + audioLevel * 3.0;
+          vec3 finalColor = color * fresnel * (0.8 + 0.2 * pulse) * audioFactor;
+          float alpha = fresnel * (0.3 * audioFactor) * (1.0 - audioLevel * 0.2);
+          gl_FragColor = vec4(finalColor, alpha);
+        }
+      `,
+      transparent: true,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const glowSphere = new THREE.Mesh(glowGeometry, glowMaterial);
+    anomalyObject.add(glowSphere);
+    scene.add(anomalyObject);
+
+    return function updateAnomaly(time, audioLevel) {
+      outerMaterial.uniforms.time.value = time;
+      outerMaterial.uniforms.audioLevel.value = audioLevel;
+      outerMaterial.uniforms.distortion.value = distortionAmount;
+      glowMaterial.uniforms.time.value = time;
+      glowMaterial.uniforms.audioLevel.value = audioLevel;
+
+      anomalyObject.rotation.x += 0.002 * rotationSpeed;
+      anomalyObject.rotation.y += 0.003 * rotationSpeed;
+    };
+  }
+
+  function updateWireframeResolution(newRes) {
+    resolution = newRes;
+    updateGlow = createAnomalyObject();
+  }
+
+  function updateAnomalyPosition() {
+    if (!anomalyObject) return;
+
+    if (!isDraggingAnomaly) {
+      // Velocity damping
+      anomalyVelocity.x *= 0.95;
+      anomalyVelocity.y *= 0.95;
+
+      // Apply velocity
+      anomalyTargetPosition.x += anomalyVelocity.x * 0.1;
+      anomalyTargetPosition.y += anomalyVelocity.y * 0.1;
+
+      // Spring force back to center
+      const springStrength = 0.1;
+      anomalyVelocity.x -= anomalyTargetPosition.x * springStrength;
+      anomalyVelocity.y -= anomalyTargetPosition.y * springStrength;
+
+      // Snap to center when close enough
+      if (Math.abs(anomalyTargetPosition.x) < 0.05 && Math.abs(anomalyTargetPosition.y) < 0.05) {
+        anomalyTargetPosition.set(0, 0, 0);
+        anomalyVelocity.set(0, 0, 0);
+      }
+
+      // Boundary collision with bounce
+      const bounceThreshold = 3;
+      const bounceDamping = 0.8;
+
+      if (Math.abs(anomalyTargetPosition.x) > bounceThreshold) {
+        anomalyVelocity.x = -anomalyVelocity.x * bounceDamping;
+        anomalyTargetPosition.x = Math.sign(anomalyTargetPosition.x) * bounceThreshold;
+        if (Math.abs(anomalyVelocity.x) > 0.1) {
+          addTerminalMessage("ANOMALY BOUNDARY COLLISION DETECTED. ENERGY TRANSFER: " + (Math.abs(anomalyVelocity.x) * 100).toFixed(0) + " UNITS");
+        }
+      }
+      if (Math.abs(anomalyTargetPosition.y) > bounceThreshold) {
+        anomalyVelocity.y = -anomalyVelocity.y * bounceDamping;
+        anomalyTargetPosition.y = Math.sign(anomalyTargetPosition.y) * bounceThreshold;
+        if (Math.abs(anomalyVelocity.y) > 0.1) {
+          addTerminalMessage("ANOMALY BOUNDARY COLLISION DETECTED. ENERGY TRANSFER: " + (Math.abs(anomalyVelocity.y) * 100).toFixed(0) + " UNITS");
+        }
+      }
+    }
+
+    // Lerp to target
+    anomalyObject.position.x += (anomalyTargetPosition.x - anomalyObject.position.x) * 0.2;
+    anomalyObject.position.y += (anomalyTargetPosition.y - anomalyObject.position.y) * 0.2;
+
+    // Velocity-based rotation when not dragging
+    if (!isDraggingAnomaly) {
+      anomalyObject.rotation.x += anomalyVelocity.y * 0.01;
+      anomalyObject.rotation.y += anomalyVelocity.x * 0.01;
+    }
+  }
+
+  // ===== ANOMALY DRAGGING =====
+  function setupAnomalyDragging() {
+    const container = document.getElementById("three-container");
+
+    container.addEventListener("mousedown", function(event) {
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObject(anomalyObject, true);
+      if (intersects.length > 0) {
+        controls.enabled = false;
+        isDragging = true;
+        isDraggingAnomaly = true;
+        dragStartPosition.x = mouse.x;
+        dragStartPosition.y = mouse.y;
+        addTerminalMessage("ANOMALY INTERACTION DETECTED. PHYSICS SIMULATION ACTIVE.", true);
+        showNotification("ANOMALY INTERACTION DETECTED");
+      }
+    });
+
+    container.addEventListener("mousemove", function(event) {
+      if (isDragging) {
+        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        const deltaX = (mouse.x - dragStartPosition.x) * 5;
+        const deltaY = (mouse.y - dragStartPosition.y) * 5;
+        anomalyTargetPosition.x += deltaX;
+        anomalyTargetPosition.y += deltaY;
+        const distance = Math.sqrt(anomalyTargetPosition.x ** 2 + anomalyTargetPosition.y ** 2);
+        if (distance > maxDragDistance) {
+          const scale = maxDragDistance / distance;
+          anomalyTargetPosition.x *= scale;
+          anomalyTargetPosition.y *= scale;
+        }
+        anomalyVelocity.x = deltaX * 2;
+        anomalyVelocity.y = deltaY * 2;
+        dragStartPosition.x = mouse.x;
+        dragStartPosition.y = mouse.y;
+      }
+    });
+
+    container.addEventListener("mouseup", function() {
+      if (isDragging) {
+        controls.enabled = true;
+        isDragging = false;
+        isDraggingAnomaly = false;
+        addTerminalMessage(
+          `INERTIAPLUGIN.TRACK('#ANOMALY', {THROWRESISTANCE: 0.45, VELOCITY: {X: ${anomalyVelocity.x.toFixed(2)}, Y: ${anomalyVelocity.y.toFixed(2)}}});`,
+          true
+        );
+      }
+    });
+
+    container.addEventListener("mouseleave", function() {
+      if (isDragging) {
+        controls.enabled = true;
+        isDragging = false;
+        isDraggingAnomaly = false;
+      }
+    });
+  }
+
+  // ===== WAVEFORM CANVAS =====
+  const waveformCanvas = document.getElementById("waveform-canvas");
+  let waveformCtx = null;
+
+  function initWaveformCanvas() {
+    if (!waveformCanvas) return;
+    waveformCtx = waveformCanvas.getContext("2d");
+    resizeWaveformCanvas();
+    window.addEventListener("resize", resizeWaveformCanvas);
+    drawWaveform();
+  }
+
+  function resizeWaveformCanvas() {
+    if (!waveformCanvas) return;
+    waveformCanvas.width = waveformCanvas.offsetWidth * window.devicePixelRatio;
+    waveformCanvas.height = waveformCanvas.offsetHeight * window.devicePixelRatio;
+    waveformCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  }
+
+  function drawWaveform() {
+    if (!waveformCtx) return;
+    const width = waveformCanvas.width / window.devicePixelRatio;
+    const height = waveformCanvas.height / window.devicePixelRatio;
+    waveformCtx.clearRect(0, 0, width, height);
+    waveformCtx.fillStyle = "rgba(0, 0, 0, 0.2)";
+    waveformCtx.fillRect(0, 0, width, height);
+
+    if (audioAnalyser && audioData) {
+      audioAnalyser.getByteTimeDomainData(audioData);
+      waveformCtx.beginPath();
+      waveformCtx.strokeStyle = "rgba(255, 107, 0, 0.8)";
+      waveformCtx.lineWidth = 2;
+      const sliceWidth = width / audioData.length;
+      let x = 0;
+      for (let i = 0; i < audioData.length; i++) {
+        const v = audioData[i] / 128.0;
+        const y = (v * height) / 2;
+        if (i === 0) waveformCtx.moveTo(x, y);
+        else waveformCtx.lineTo(x, y);
+        x += sliceWidth;
+      }
+      waveformCtx.stroke();
+    } else {
+      // Idle fallback: subtle sine waves
+      waveformCtx.beginPath();
+      waveformCtx.strokeStyle = "rgba(255, 107, 0, 0.4)";
+      waveformCtx.lineWidth = 1;
+      const time = Date.now() / 1000;
+      const sliceWidth = width / 100;
+      let x = 0;
+      for (let i = 0; i < 100; i++) {
+        const t = i / 100;
+        const y = height / 2 + Math.sin(t * 10 + time) * 5 + Math.sin(t * 20 + time * 1.5) * 3 + Math.sin(t * 30 + time * 0.5) * 7 + (Math.random() - 0.5) * 2;
+        if (i === 0) waveformCtx.moveTo(x, y);
+        else waveformCtx.lineTo(x, y);
+        x += sliceWidth;
+      }
+      waveformCtx.stroke();
+    }
+    requestAnimationFrame(drawWaveform);
+  }
+
+  // ===== FLOATING DOM PARTICLES =====
+  function initFloatingParticles() {
+    const container = document.getElementById("floating-particles");
+    if (!container) return;
+    const numParticles = 600; // Reduced from 1000 for perf in prototype
+    container.innerHTML = "";
+    floatingParticles = [];
+
+    const windowWidth = window.innerWidth;
+    const windowHeight = window.innerHeight;
+    const centerX = windowWidth / 2;
+    const centerY = windowHeight / 2;
+
+    for (let i = 0; i < numParticles; i++) {
+      const particle = document.createElement("div");
+      particle.className = "floating-particle";
+      particle.style.width = "1.5px";
+      particle.style.height = "1.5px";
+      particle.style.backgroundColor = `rgba(255, ${Math.floor(Math.random() * 80) + 107}, 0, ${Math.random() * 0.4 + 0.15})`;
+
+      // Polar coords — hollow center
+      const minDistance = 200;
+      const maxDistance = Math.max(windowWidth, windowHeight) * 0.8;
+      const angle = Math.random() * Math.PI * 2;
+      const distanceFactor = Math.sqrt(Math.random());
+      const distance = minDistance + distanceFactor * (maxDistance - minDistance);
+      const x = Math.cos(angle) * distance + centerX;
+      const y = Math.sin(angle) * distance + centerY;
+
+      particle.style.left = x + "px";
+      particle.style.top = y + "px";
+
+      floatingParticles.push({
+        element: particle,
+        x, y,
+        speed: Math.random() * 0.5 + 0.1,
+        angle: Math.random() * Math.PI * 2,
+        angleSpeed: (Math.random() - 0.5) * 0.02,
+        amplitude: Math.random() * 50 + 20,
+        size: 1.5,
+        pulseSpeed: Math.random() * 0.04 + 0.01,
+        pulsePhase: Math.random() * Math.PI * 2
+      });
+      container.appendChild(particle);
+    }
+    animateFloatingParticles();
+  }
+
+  function animateFloatingParticles() {
+    const centerX = window.innerWidth / 2;
+    const centerY = window.innerHeight / 2;
+    let time = 0;
+
+    function updateDOMParticles() {
+      time += 0.01;
+      floatingParticles.forEach(p => {
+        p.angle += p.angleSpeed;
+        const orbitX = centerX + Math.cos(p.angle) * p.amplitude;
+        const orbitY = centerY + Math.sin(p.angle) * p.amplitude;
+        const noiseX = Math.sin(time * p.speed + p.angle) * 5;
+        const noiseY = Math.cos(time * p.speed + p.angle * 0.7) * 5;
+        p.element.style.left = (orbitX + noiseX) + "px";
+        p.element.style.top = (orbitY + noiseY) + "px";
+        const pulseFactor = 1 + Math.sin(time * p.pulseSpeed + p.pulsePhase) * 0.3;
+        const newSize = p.size * pulseFactor;
+        p.element.style.width = newSize + "px";
+        p.element.style.height = newSize + "px";
+      });
+      requestAnimationFrame(updateDOMParticles);
+    }
+    requestAnimationFrame(updateDOMParticles);
+  }
+
+  // ===== IDLE CRYPTIC MESSAGES =====
+  function scheduleCrypticMessages() {
+    if (crypticMessageTimeout) clearTimeout(crypticMessageTimeout);
+    const delay = 3000 + Math.random() * 7000;
+    crypticMessageTimeout = setTimeout(() => {
+      if (Date.now() - lastUserActionTime > 10000) {
+        typeNextMessage();
+      }
+      scheduleCrypticMessages();
+    }, delay);
+  }
+
+  // User action tracking for idle detection
+  document.addEventListener("mousemove", () => { lastUserActionTime = Date.now(); });
+  document.addEventListener("click", () => {
+    lastUserActionTime = Date.now();
+    if (!isAudioInitialized) initAudio();
+    else if (audioContext && audioContext.state === "suspended") audioContext.resume();
+  });
+  document.addEventListener("keydown", () => { lastUserActionTime = Date.now(); });
+
+  // ===== PANEL DRAGGING (CSS-based) =====
+  function makePanelDraggable(panel, handleSelector) {
+    const handle = handleSelector ? panel.querySelector(handleSelector) : panel;
+    if (!handle) return;
+    let startX, startY, initialX, initialY;
+
+    handle.style.cursor = "grab";
+
+    handle.addEventListener("mousedown", function(e) {
+      e.preventDefault();
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = panel.getBoundingClientRect();
+      initialX = rect.left;
+      initialY = rect.top;
+      handle.style.cursor = "grabbing";
+
+      // Bring to front
+      const panels = document.querySelectorAll(".terminal, .spectrum-analyzer, .control-panel, .metrics-panel-right");
+      let maxZ = 10;
+      panels.forEach(p => { const z = parseInt(getComputedStyle(p).zIndex) || 10; if (z > maxZ) maxZ = z; });
+      panel.style.zIndex = maxZ + 1;
+
+      function onMouseMove(ev) {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        panel.style.position = "fixed";
+        panel.style.left = (initialX + dx) + "px";
+        panel.style.top = (initialY + dy) + "px";
+      }
+      function onMouseUp() {
+        handle.style.cursor = "grab";
+        document.removeEventListener("mousemove", onMouseMove);
+        document.removeEventListener("mouseup", onMouseUp);
+        addTerminalMessage(`PANEL.REPOSITION({TARGET: '${panel.className.split(' ')[0]}', COMPLETE: TRUE});`, true);
+      }
+      document.addEventListener("mousemove", onMouseMove);
+      document.addEventListener("mouseup", onMouseUp);
+    });
+  }
+
+  // ===== ANIMATE LOOP =====
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    const time = clock.getElapsedTime();
+    let audioLevel = 0;
+
+    if (audioAnalyser && frequencyData) {
+      audioAnalyser.getByteFrequencyData(frequencyData);
+      let sum = 0;
+      for (let i = 0; i < frequencyData.length; i++) sum += frequencyData[i];
+      audioLevel = ((sum / frequencyData.length / 255) * audioSensitivity) / 5;
+      drawCircularVisualizer();
+      drawSpectrumAnalyzer();
+      updateAudioWave();
+      calculateAudioMetrics();
+    }
+
+    updateAnomalyPosition();
+    if (updateGlow) updateGlow(time, audioLevel);
+    if (updateParticles) updateParticles(time);
+
+    // Audio-reactive rotation (from original)
+    if (anomalyObject) {
+      const audioRotationFactor = 1 + audioLevel * audioReactivity;
+      anomalyObject.rotation.y += 0.005 * rotationSpeed * audioRotationFactor;
+      anomalyObject.rotation.z += 0.002 * rotationSpeed * audioRotationFactor;
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  // ===== INIT =====
+  initThreeJS();
+  updateParticles = createBackgroundParticles();
+  updateGlow = createAnomalyObject();
+  setupAnomalyDragging();
+  initWaveformCanvas();
+  resizeCircularCanvas();
+  resizeSpectrumCanvas();
+  animate();
+
+  // Start idle messages after 10s
+  setTimeout(() => {
+    scheduleCrypticMessages();
+    setTimeout(() => {
+      addTerminalMessage("INFERIS.VERSION = '4.0-ALPHA';", true);
+    }, 15000);
+  }, 10000);
+
+  // Make panels draggable
+  const terminalPanel = document.querySelector(".terminal");
+  const spectrumPanel = document.querySelector(".spectrum-analyzer");
+  const controlPanel = document.querySelector(".control-panel");
+  const metricsPanel = document.querySelector(".metrics-panel-right");
+  if (terminalPanel) makePanelDraggable(terminalPanel, ".drag-handle");
+  if (spectrumPanel) makePanelDraggable(spectrumPanel, ".drag-handle");
+  if (controlPanel) makePanelDraggable(controlPanel, ".drag-handle");
+  if (metricsPanel) makePanelDraggable(metricsPanel, ".drag-handle");
+
+  // ===== SLIDER EVENTS =====
+  document.getElementById("rotation-slider").addEventListener("input", function() {
+    rotationSpeed = parseFloat(this.value);
+    document.getElementById("rotation-value").textContent = this.value;
+  });
+  document.getElementById("resolution-slider").addEventListener("input", function() {
+    const value = parseInt(this.value);
+    document.getElementById("resolution-value").textContent = value;
+    updateWireframeResolution(value);
+  });
+  document.getElementById("distortion-slider").addEventListener("input", function() {
+    distortionAmount = parseFloat(this.value);
+    document.getElementById("distortion-value").textContent = this.value;
+  });
+  document.getElementById("reactivity-slider").addEventListener("input", function() {
+    audioReactivity = parseFloat(this.value);
+    document.getElementById("reactivity-value").textContent = this.value;
+  });
+  document.getElementById("sensitivity-slider").addEventListener("input", function() {
+    audioSensitivity = parseFloat(this.value);
+    document.getElementById("sensitivity-value").textContent = this.value;
+  });
+
+  // Reset button
+  document.getElementById("reset-btn").addEventListener("click", function() {
+    rotationSpeed = 1; resolution = 32; distortionAmount = 1; audioReactivity = 1;
+    document.getElementById("rotation-slider").value = 1;
+    document.getElementById("resolution-slider").value = 32;
+    document.getElementById("distortion-slider").value = 1;
+    document.getElementById("reactivity-slider").value = 1;
+    document.getElementById("rotation-value").textContent = "1.0";
+    document.getElementById("resolution-value").textContent = "32";
+    document.getElementById("distortion-value").textContent = "1.0";
+    document.getElementById("reactivity-value").textContent = "1.0";
+    updateWireframeResolution(32);
+    camera.position.copy(defaultCameraPosition);
+    anomalyTargetPosition.set(0, 0, 0);
+    anomalyVelocity.set(0, 0, 0);
+    if (anomalyObject) anomalyObject.position.set(0, 0, 0);
+    addTerminalMessage("ENGINE PARAMETERS RESET TO DEFAULT.", true);
+    showNotification("RESET COMPLETE");
+  });
+
+  // Analyze button
+  document.getElementById("analyze-btn").addEventListener("click", function() {
+    this.textContent = "SCANNING...";
+    this.disabled = true;
+    addTerminalMessage("INITIATING DEEP ANALYSIS SCAN...", true);
+    document.getElementById("stability-bar").style.width = "45%";
+    document.getElementById("stability-value").textContent = "45%";
+    document.getElementById("status-indicator").style.color = "#ff00a0";
+    const btn = this;
+    setTimeout(() => {
+      btn.textContent = "ANALYZE";
+      btn.disabled = false;
+      addTerminalMessage("ANALYSIS COMPLETE. CREATIVE ENGINE SIGNATURE MAPPED.", true);
+      showNotification("ANALYSIS COMPLETE");
+      document.getElementById("mass-value").textContent = (Math.random() * 2 + 1).toFixed(3);
+      document.getElementById("energy-value").textContent = (Math.random() * 9 + 1).toFixed(1) + "e8 J";
+      document.getElementById("variance-value").textContent = (Math.random() * 0.01).toFixed(4);
+      document.getElementById("stability-bar").style.width = (60 + Math.random() * 35) + "%";
+      document.getElementById("stability-value").textContent = (60 + Math.random() * 35).toFixed(0) + "%";
+      document.getElementById("status-indicator").style.color = "var(--accent-primary)";
+    }, 3000);
+  });
+
+  // Demo track buttons
+  document.querySelectorAll(".demo-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+      document.querySelectorAll(".demo-btn").forEach(b => b.classList.remove("active"));
+      this.classList.add("active");
+      const track = this.dataset.track;
+      loadAudioFromURL(demoTracks[track], track);
+      document.getElementById("file-name").textContent = "STREAMING: " + track.toUpperCase();
+    });
+  });
+
+  // Upload button
+  document.getElementById("upload-btn").addEventListener("click", () => {
+    document.getElementById("audio-file-input").click();
+  });
+  document.getElementById("audio-file-input").addEventListener("change", function(e) {
+    if (e.target.files.length > 0) {
+      const file = e.target.files[0];
+      document.getElementById("file-name").textContent = file.name.toUpperCase();
+      document.querySelectorAll(".demo-btn").forEach(b => b.classList.remove("active"));
+      initAudioFile(file);
+    }
+  });
+
+  // Audio player ended event
+  const audioPlayer = document.getElementById("audio-player");
+  if (audioPlayer) {
+    audioPlayer.addEventListener("ended", function() {
+      isAudioPlaying = false;
+      zoomCameraForAudio(false);
+      addTerminalMessage("AUDIO PLAYBACK COMPLETE.");
+    });
+  }
+});
+</script>
+
+</body>
+</html>
